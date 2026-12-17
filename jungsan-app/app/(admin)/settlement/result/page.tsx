@@ -6,6 +6,7 @@ import { useSettlements, revalidateSettlements, removeSettlementFromCache } from
 import { readDetailsCache, writeDetailsCache, deleteDetailsCacheEntry } from '@/hooks/settlementViewCache'
 import { SettlementDetail, Rider } from '@/types'
 import { calcPromoSplit, type PromoRow, PROMO_SELECT } from '@/lib/settlement/promo-realtime'
+import { DELIVERY_FEE_DEDUCTION_PER_COUNT } from '@/lib/settlement/calculator'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -149,9 +150,10 @@ export default function SettlementResultPage() {
       const incomeRate = oldTaxBase > 0 ? d.income_tax_deduction / oldTaxBase : 0.033
       const newIncomeTax = Math.floor(newTaxBase * incomeRate)
 
-      // 최종정산금액 재계산
+      // 최종정산금액 재계산. 배달건수×20원은 금액에만 반영하고 항목으로는 표시하지 않는다.
       const newFinalAmount =
         newTaxBase - newIncomeTax - d.advance_deduction + (d.advance_recovery ?? 0)
+        - (d.delivery_count ?? 0) * DELIVERY_FEE_DEDUCTION_PER_COUNT
 
       return {
         ...d,

@@ -7,10 +7,11 @@ import { readAggCache, writeAggCache, readDetailsCache, writeDetailsCache, type 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { CalendarDays, TrendingUp, Building2, Percent, ShieldCheck, Gift, Phone, Users, Receipt, BarChart2, Wallet } from 'lucide-react'
+import { CalendarDays, TrendingUp, Building2, Percent, ShieldCheck, Gift, Phone, Users, Receipt, BarChart2, Wallet, Bike } from 'lucide-react'
 import { SettlementDetail } from '@/types'
 import { formatKRW } from '@/lib/utils'
 import { calcPromoSplit, type PromoRow, PROMO_SELECT } from '@/lib/settlement/promo-realtime'
+import { DELIVERY_FEE_DEDUCTION_PER_COUNT } from '@/lib/settlement/calculator'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, ReferenceLine, CartesianGrid,
 } from 'recharts'
@@ -56,7 +57,7 @@ export default function DashboardPage() {
       try {
         const { data, error } = await supabase
           .from('settlement_details')
-          .select('settlement_id, promotion_amount, call_fee_deduction, income_tax_deduction, employment_insurance_addition, accident_insurance_addition')
+          .select('settlement_id, promotion_amount, call_fee_deduction, income_tax_deduction, employment_insurance_addition, accident_insurance_addition, delivery_count')
           .in('settlement_id', settlements.map((s) => s.id))
           .abortSignal(controller.signal)
         if (!cancelled && !error && data) {
@@ -117,11 +118,12 @@ export default function DashboardPage() {
       const promoTotal  = rows.reduce((acc, r) => acc + (r.promotion_amount ?? 0), 0)
       const callTotal   = rows.reduce((acc, r) => acc + (r.call_fee_deduction ?? 0), 0)
       const insAddTotal = rows.reduce((acc, r) => acc + (r.employment_insurance_addition ?? 0) + (r.accident_insurance_addition ?? 0), 0)
+      const deliveryCut = rows.reduce((acc, r) => acc + (r.delivery_count ?? 0), 0) * DELIVERY_FEE_DEDUCTION_PER_COUNT
       const profit =
         (s.branch_fee ?? 0)
         - (s.employer_employment_insurance ?? 0)
         - (s.employer_accident_insurance ?? 0)
-        - promoTotal + callTotal + insAddTotal
+        - promoTotal + callTotal + insAddTotal + deliveryCut
       const [, mm1, dd1] = (s.week_start ?? '').split('-')
       const [, mm2, dd2] = (s.week_end   ?? '').split('-')
       const label = `${mm1}/${dd1}~${mm2}/${dd2}`
@@ -161,12 +163,13 @@ export default function DashboardPage() {
 
   const promotionTotal    = callPromoTotal + genPromoTotal
   const callFeeTotal     = details.reduce((s, d) => s + (d.call_fee_deduction ?? 0), 0)
+  const deliveryFeeCut   = details.reduce((s, d) => s + (d.delivery_count ?? 0), 0) * DELIVERY_FEE_DEDUCTION_PER_COUNT
   const riderPayTotal    = details.reduce((s, d) => s + (d.final_amount ?? 0), 0)
   const incomeTaxTotal   = details.reduce((s, d) => s + (d.income_tax_deduction ?? 0), 0)
   const insAdditionTotal = details.reduce((s, d) => s + (d.employment_insurance_addition ?? 0) + (d.accident_insurance_addition ?? 0), 0)
   const riderCount       = details.length
 
-  const branchProfit = branchFee - empInsurance - accInsurance - promotionTotal + callFeeTotal + insAdditionTotal
+  const branchProfit = branchFee - empInsurance - accInsurance - promotionTotal + callFeeTotal + insAdditionTotal + deliveryFeeCut
 
   const items = [
     { label: '정산예정금액',      value: settledAmount,    icon: TrendingUp,  color: 'text-violet-400', bg: 'border-violet-700/40 bg-violet-900/10', sign: '' },
@@ -177,6 +180,7 @@ export default function DashboardPage() {
     { label: '콜프로모션비',      value: callPromoTotal,   icon: Gift,        color: 'text-rose-400',   bg: 'border-rose-700/40 bg-rose-900/10',   sign: '-' },
     { label: '일반프로모션비',    value: genPromoTotal,    icon: Gift,        color: 'text-fuchsia-400', bg: 'border-fuchsia-700/40 bg-fuchsia-900/10', sign: '-' },
     { label: '콜관리비',          value: callFeeTotal,     icon: Phone,       color: 'text-orange-400', bg: 'border-orange-700/40 bg-orange-900/10',sign: '+' },
+    { label: '배달비차감',        value: deliveryFeeCut,   icon: Bike,        color: 'text-lime-400',   bg: 'border-lime-700/40 bg-lime-900/10',   sign: '+' },
     { label: '원천세',            value: incomeTaxTotal,   icon: Receipt,     color: 'text-red-400',    bg: 'border-red-700/40 bg-red-900/10',     sign: '-' },
     { label: '고용산재관리비',    value: insAdditionTotal, icon: ShieldCheck, color: 'text-teal-400',   bg: 'border-teal-700/40 bg-teal-900/10',   sign: '+' },
     { label: '라이더 최종정산금액', value: riderPayTotal,  icon: Wallet,      color: 'text-slate-300',  bg: 'border-slate-600 bg-slate-800/50',    sign: '' },
@@ -262,7 +266,7 @@ export default function DashboardPage() {
                     {branchProfit >= 0 ? '+' : ''}{formatKRW(branchProfit)}
                   </p>
                   <p className="text-slate-500 text-xs mt-2">
-                    지사관리비 - 고용보험사업주 - 산재보험사업주 - 콜프로모션비 - 일반프로모션비 + 콜관리비 + 고용산재관리비
+                    지사관리비 - 고용보험사업주 - 산재보험사업주 - 콜프로모션비 - 일반프로모션비 + 콜관리비 + 배달비차감 + 고용산재관리비
                   </p>
                 </div>
                 <div className={`rounded-2xl p-4 ${branchProfit >= 0 ? 'bg-emerald-900/30' : 'bg-rose-900/30'}`}>
@@ -313,6 +317,9 @@ export default function DashboardPage() {
                   <span className="text-slate-600">+</span>
                   <span className="text-orange-400">{formatKRW(callFeeTotal)}</span>
                   <span className="text-slate-500">(콜관리비)</span>
+                  <span className="text-slate-600">+</span>
+                  <span className="text-lime-400">{formatKRW(deliveryFeeCut)}</span>
+                  <span className="text-slate-500">(배달비차감)</span>
                   <span className="text-slate-600">+</span>
                   <span className="text-teal-400">{formatKRW(insAdditionTotal)}</span>
                   <span className="text-slate-500">(고용산재관리비)</span>

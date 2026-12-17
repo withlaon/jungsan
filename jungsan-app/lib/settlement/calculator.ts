@@ -1,5 +1,8 @@
 import { FeeSettings, ManagementFee, InsuranceFee, Promotion, AdvancePayment } from '@/types'
 
+/** 라이더 최종정산금액에서 배달 1건당 차감하는 금액. 정산서에는 표시하지 않는다. */
+export const DELIVERY_FEE_DEDUCTION_PER_COUNT = 20
+
 /** 콜프로모션으로 분류할 프로모션 이름 목록 (is_call_promo 컬럼이 없는 구버전 데이터 fallback용) */
 export const CALL_PROMO_NAMES: string[] = [
   '1000원 프로모션',
@@ -152,6 +155,8 @@ export function calculateSettlement(
 
     // 최종정산금액 = 기본정산금액 - 시간제보험료 - 고용보험 - 산재보험
     //              + 지사프로모션 - 콜관리비 - 소득세 - 선지급금 + 선지급금회수
+    //              - 배달건수 × 20원
+    const deliveryFeeDeduction = deliveryCount * DELIVERY_FEE_DEDUCTION_PER_COUNT
     const finalAmount =
       baseAmount
       - hourlyInsurance
@@ -162,6 +167,7 @@ export function calculateSettlement(
       - incomeTaxDeduction
       - advanceDeduction
       + advanceRecovery
+      - deliveryFeeDeduction
 
     // 하위호환 필드
     const grossAmount        = baseAmount + promotionAmount

@@ -11,6 +11,7 @@ export type AggDetailRow = {
   income_tax_deduction: number
   employment_insurance_addition: number
   accident_insurance_addition: number
+  delivery_count: number
 }
 
 let aggCacheKey = ''
