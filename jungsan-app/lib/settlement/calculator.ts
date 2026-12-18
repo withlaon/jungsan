@@ -8,6 +8,11 @@ export function statementDeliveryFee(deliveryFee: number, deliveryCount: number)
   return deliveryFee - deliveryCount * DELIVERY_FEE_DEDUCTION_PER_COUNT
 }
 
+/** 라이더 정산서의 기본정산금액. 수정된 배달료와 추가지급의 합이다. */
+export function statementBaseAmount(deliveryFee: number, deliveryCount: number, additionalPay: number): number {
+  return statementDeliveryFee(deliveryFee, deliveryCount) + additionalPay
+}
+
 /** 콜프로모션으로 분류할 프로모션 이름 목록 (is_call_promo 컬럼이 없는 구버전 데이터 fallback용) */
 export const CALL_PROMO_NAMES: string[] = [
   '1000원 프로모션',
