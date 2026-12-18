@@ -6,7 +6,7 @@ import { useSettlements, revalidateSettlements, removeSettlementFromCache } from
 import { readDetailsCache, writeDetailsCache, deleteDetailsCacheEntry } from '@/hooks/settlementViewCache'
 import { SettlementDetail, Rider } from '@/types'
 import { calcPromoSplit, type PromoRow, PROMO_SELECT } from '@/lib/settlement/promo-realtime'
-import { DELIVERY_FEE_DEDUCTION_PER_COUNT } from '@/lib/settlement/calculator'
+import { DELIVERY_FEE_DEDUCTION_PER_COUNT, statementDeliveryFee } from '@/lib/settlement/calculator'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -483,7 +483,7 @@ export default function SettlementResultPage() {
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-700/30 pl-4">
                     <span className="text-slate-500 text-xs">ㄴ 배달료</span>
-                    <span className="text-slate-400 text-xs">{formatKRW(d.delivery_fee ?? 0)}</span>
+                    <span className="text-slate-400 text-xs">{formatKRW(statementDeliveryFee(d.delivery_fee ?? 0, d.delivery_count ?? 0))}</span>
                   </div>
                   {(d.additional_pay ?? 0) > 0 && (
                     <div className="flex justify-between py-1 border-b border-slate-700/30 pl-4">

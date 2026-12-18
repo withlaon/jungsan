@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx'
 import { SettlementDetail, Rider, WeeklySettlement } from '@/types'
+import { statementDeliveryFee } from '@/lib/settlement/calculator'
 
 type DetailWithRider = SettlementDetail & { riders: Rider }
 
@@ -175,9 +176,9 @@ export function exportSettlementExcel(
       [],
       ['항목', '금액', '비고'],
       ['배달건수', d.delivery_count, '건'],
-      ['배달료', d.delivery_fee ?? 0, ''],
+      ['기본정산금액', d.base_amount, '총배달료 (배달료+추가지급)'],
+      ['배달료', statementDeliveryFee(d.delivery_fee ?? 0, d.delivery_count), '건당 20원 차감'],
       ['추가지급', d.additional_pay ?? 0, ''],
-      ['기본정산금액', d.base_amount, `총배달료 (배달료+추가지급)`],
       [],
       ['[공제/조정 항목]', '', ''],
       ...(d.hourly_insurance ? [['시간제보험료', -(d.hourly_insurance ?? 0), '']] : []),
@@ -232,9 +233,9 @@ export function exportSingleRiderExcel(
     [],
     ['항목', '금액', '비고'],
     ['배달건수', d.delivery_count, '건'],
-    ['배달료', d.delivery_fee ?? 0, ''],
-    ['추가지급', d.additional_pay ?? 0, ''],
     ['기본정산금액', d.base_amount, '총배달료 (배달료+추가지급)'],
+    ['배달료', statementDeliveryFee(d.delivery_fee ?? 0, d.delivery_count), '건당 20원 차감'],
+    ['추가지급', d.additional_pay ?? 0, ''],
     [],
     ['[공제/조정 항목]', '', ''],
     ...(d.hourly_insurance ? [['시간제보험료', -(d.hourly_insurance ?? 0), '']] : []),

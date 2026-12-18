@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Bike, Shield, AlertCircle, CalendarDays, FileDown, LogOut, Loader2 } from 'lucide-react'
 import { formatKRW } from '@/lib/utils'
+import { statementDeliveryFee } from '@/lib/settlement/calculator'
 import { exportSingleRiderExcel } from '@/lib/excel/export'
 
 type DetailWithSettlement = SettlementDetail & { weekly_settlements: WeeklySettlement }
@@ -264,7 +265,7 @@ export default function RiderPortalPage() {
                     </div>
                     <div className="flex justify-between py-1 border-b border-slate-700/20 pl-4">
                       <span className="text-slate-500 text-xs">ㄴ 배달료</span>
-                      <span className="text-slate-400 text-xs">{formatKRW(selectedDetail.delivery_fee ?? 0)}</span>
+                      <span className="text-slate-400 text-xs">{formatKRW(statementDeliveryFee(selectedDetail.delivery_fee ?? 0, selectedDetail.delivery_count ?? 0))}</span>
                     </div>
                     {(selectedDetail.additional_pay ?? 0) > 0 && (
                       <div className="flex justify-between py-1 border-b border-slate-700/20 pl-4">

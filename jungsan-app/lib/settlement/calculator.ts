@@ -1,7 +1,12 @@
 import { FeeSettings, ManagementFee, InsuranceFee, Promotion, AdvancePayment } from '@/types'
 
-/** 라이더 최종정산금액에서 배달 1건당 차감하는 금액. 정산서에는 표시하지 않는다. */
+/** 라이더 최종정산금액에서 배달 1건당 차감하는 금액. 정산서에는 배달료에서 뺀 금액으로 표시한다. */
 export const DELIVERY_FEE_DEDUCTION_PER_COUNT = 20
+
+/** 라이더 정산서의 배달료. 원본 배달료에서 건당 20원을 뺀다. */
+export function statementDeliveryFee(deliveryFee: number, deliveryCount: number): number {
+  return deliveryFee - deliveryCount * DELIVERY_FEE_DEDUCTION_PER_COUNT
+}
 
 /** 콜프로모션으로 분류할 프로모션 이름 목록 (is_call_promo 컬럼이 없는 구버전 데이터 fallback용) */
 export const CALL_PROMO_NAMES: string[] = [
