@@ -12,6 +12,7 @@ export type AggDetailRow = {
   employment_insurance_addition: number
   accident_insurance_addition: number
   delivery_count: number
+  riders?: { name?: string | null } | null
 }
 
 let aggCacheKey = ''

@@ -11,7 +11,16 @@ import { CalendarDays, TrendingUp, Building2, Percent, ShieldCheck, Gift, Phone,
 import { SettlementDetail } from '@/types'
 import { formatKRW } from '@/lib/utils'
 import { calcPromoSplit, type PromoRow, PROMO_SELECT } from '@/lib/settlement/promo-realtime'
-import { DELIVERY_FEE_DEDUCTION_PER_COUNT } from '@/lib/settlement/calculator'
+import { deliveryDeductionAmount } from '@/lib/settlement/calculator'
+
+function embeddedRiderName(riders: unknown): string | null {
+  if (!riders) return null
+  if (Array.isArray(riders)) {
+    const first = riders[0] as { name?: string | null } | undefined
+    return first?.name ?? null
+  }
+  return (riders as { name?: string | null }).name ?? null
+}
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, ReferenceLine, CartesianGrid,
 } from 'recharts'
@@ -57,7 +66,7 @@ export default function DashboardPage() {
       try {
         const { data, error } = await supabase
           .from('settlement_details')
-          .select('settlement_id, promotion_amount, call_fee_deduction, income_tax_deduction, employment_insurance_addition, accident_insurance_addition, delivery_count')
+          .select('settlement_id, promotion_amount, call_fee_deduction, income_tax_deduction, employment_insurance_addition, accident_insurance_addition, delivery_count, riders(name)')
           .in('settlement_id', settlements.map((s) => s.id))
           .abortSignal(controller.signal)
         if (!cancelled && !error && data) {
@@ -89,10 +98,10 @@ export default function DashboardPage() {
         } else {
           const { data, error } = await supabase
             .from('settlement_details')
-            .select('rider_id, promotion_amount, call_fee_deduction, final_amount, delivery_count, income_tax_deduction, employment_insurance_addition, accident_insurance_addition')
+            .select('rider_id, promotion_amount, call_fee_deduction, final_amount, delivery_count, income_tax_deduction, employment_insurance_addition, accident_insurance_addition, riders(name)')
             .eq('settlement_id', selectedId)
           if (!error && data) {
-            const rows = data as SettlementDetail[]
+            const rows = data as unknown as Array<SettlementDetail & { riders?: unknown }>
             writeDetailsCache(selectedId, 'dash', rows)
             setDetails(rows)
           }
@@ -118,7 +127,7 @@ export default function DashboardPage() {
       const promoTotal  = rows.reduce((acc, r) => acc + (r.promotion_amount ?? 0), 0)
       const callTotal   = rows.reduce((acc, r) => acc + (r.call_fee_deduction ?? 0), 0)
       const insAddTotal = rows.reduce((acc, r) => acc + (r.employment_insurance_addition ?? 0) + (r.accident_insurance_addition ?? 0), 0)
-      const deliveryCut = rows.reduce((acc, r) => acc + (r.delivery_count ?? 0), 0) * DELIVERY_FEE_DEDUCTION_PER_COUNT
+      const deliveryCut = rows.reduce((acc, r) => acc + deliveryDeductionAmount(r.delivery_count ?? 0, embeddedRiderName(r.riders), s.week_start), 0)
       const profit =
         (s.branch_fee ?? 0)
         - (s.employer_employment_insurance ?? 0)
@@ -163,7 +172,7 @@ export default function DashboardPage() {
 
   const promotionTotal    = callPromoTotal + genPromoTotal
   const callFeeTotal     = details.reduce((s, d) => s + (d.call_fee_deduction ?? 0), 0)
-  const deliveryFeeCut   = details.reduce((s, d) => s + (d.delivery_count ?? 0), 0) * DELIVERY_FEE_DEDUCTION_PER_COUNT
+  const deliveryFeeCut   = details.reduce((s, d) => s + deliveryDeductionAmount(d.delivery_count ?? 0, embeddedRiderName((d as SettlementDetail & { riders?: unknown }).riders), weekStart), 0)
   const riderPayTotal    = details.reduce((s, d) => s + (d.final_amount ?? 0), 0)
   const incomeTaxTotal   = details.reduce((s, d) => s + (d.income_tax_deduction ?? 0), 0)
   const insAdditionTotal = details.reduce((s, d) => s + (d.employment_insurance_addition ?? 0) + (d.accident_insurance_addition ?? 0), 0)

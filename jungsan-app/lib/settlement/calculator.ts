@@ -3,14 +3,52 @@ import { FeeSettings, ManagementFee, InsuranceFee, Promotion, AdvancePayment } f
 /** 라이더 최종정산금액에서 배달 1건당 차감하는 금액. 정산서에는 배달료에서 뺀 금액으로 표시한다. */
 export const DELIVERY_FEE_DEDUCTION_PER_COUNT = 20
 
-/** 라이더 정산서의 배달료. 원본 배달료에서 건당 20원을 뺀다. */
-export function statementDeliveryFee(deliveryFee: number, deliveryCount: number): number {
-  return deliveryFee - deliveryCount * DELIVERY_FEE_DEDUCTION_PER_COUNT
+/** 이 주차(2026-12-09~12-15)부터 배달건당 20원을 차감한다. */
+export const DELIVERY_FEE_DEDUCTION_FROM = '2026-12-09'
+
+const DELIVERY_DEDUCTION_EXEMPT_RIDER = '김태정'
+
+export function isDeliveryDeductionExempt(riderName?: string | null): boolean {
+  return (riderName ?? '').replace(/\s+/g, '') === DELIVERY_DEDUCTION_EXEMPT_RIDER
 }
 
-/** 라이더 정산서의 기본정산금액. 수정된 배달료와 추가지급의 합이다. */
-export function statementBaseAmount(deliveryFee: number, deliveryCount: number, additionalPay: number): number {
-  return statementDeliveryFee(deliveryFee, deliveryCount) + additionalPay
+/** 해당 주차·라이더에게 실제로 뺄 배달비. 김태정과 적용 전 주차는 0이다. */
+export function deliveryDeductionAmount(
+  deliveryCount: number,
+  riderName?: string | null,
+  weekStart?: string | null,
+): number {
+  if (!weekStart || weekStart < DELIVERY_FEE_DEDUCTION_FROM) return 0
+  if (isDeliveryDeductionExempt(riderName)) return 0
+  return deliveryCount * DELIVERY_FEE_DEDUCTION_PER_COUNT
+}
+
+/** 라이더 정산서의 배달료. 차감 대상이면 건당 20원을 뺀다. */
+export function statementDeliveryFee(
+  deliveryFee: number,
+  deliveryCount: number,
+  riderName?: string | null,
+  weekStart?: string | null,
+): number {
+  return deliveryFee - deliveryDeductionAmount(deliveryCount, riderName, weekStart)
+}
+
+/**
+ * 라이더 정산서의 기본정산금액.
+ * 차감 대상은 수정된 배달료와 추가지급의 합이고, 그 외에는 저장된 기본정산금액이다.
+ */
+export function statementBaseAmount(
+  deliveryFee: number,
+  deliveryCount: number,
+  additionalPay: number,
+  riderName?: string | null,
+  weekStart?: string | null,
+  originalBase?: number,
+): number {
+  if (deliveryDeductionAmount(deliveryCount, riderName, weekStart) === 0) {
+    return originalBase ?? deliveryFee + additionalPay
+  }
+  return statementDeliveryFee(deliveryFee, deliveryCount, riderName, weekStart) + additionalPay
 }
 
 /** 콜프로모션으로 분류할 프로모션 이름 목록 (is_call_promo 컬럼이 없는 구버전 데이터 fallback용) */
@@ -165,8 +203,8 @@ export function calculateSettlement(
 
     // 최종정산금액 = 기본정산금액 - 시간제보험료 - 고용보험 - 산재보험
     //              + 지사프로모션 - 콜관리비 - 소득세 - 선지급금 + 선지급금회수
-    //              - 배달건수 × 20원
-    const deliveryFeeDeduction = deliveryCount * DELIVERY_FEE_DEDUCTION_PER_COUNT
+    //              - 배달건수 × 20원 (2026-12-09 주차부터, 김태정 제외)
+    const deliveryFeeDeduction = deliveryDeductionAmount(deliveryCount, riderName, weekStart)
     const finalAmount =
       baseAmount
       - hourlyInsurance

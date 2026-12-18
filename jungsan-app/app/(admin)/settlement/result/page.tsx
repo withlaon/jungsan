@@ -6,7 +6,7 @@ import { useSettlements, revalidateSettlements, removeSettlementFromCache } from
 import { readDetailsCache, writeDetailsCache, deleteDetailsCacheEntry } from '@/hooks/settlementViewCache'
 import { SettlementDetail, Rider } from '@/types'
 import { calcPromoSplit, type PromoRow, PROMO_SELECT } from '@/lib/settlement/promo-realtime'
-import { DELIVERY_FEE_DEDUCTION_PER_COUNT, statementBaseAmount, statementDeliveryFee } from '@/lib/settlement/calculator'
+import { deliveryDeductionAmount, statementBaseAmount, statementDeliveryFee } from '@/lib/settlement/calculator'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -150,10 +150,10 @@ export default function SettlementResultPage() {
       const incomeRate = oldTaxBase > 0 ? d.income_tax_deduction / oldTaxBase : 0.033
       const newIncomeTax = Math.floor(newTaxBase * incomeRate)
 
-      // 최종정산금액 재계산. 배달건수×20원은 금액에만 반영하고 항목으로는 표시하지 않는다.
+      // 최종정산금액 재계산. 배달건수×20원은 김태정과 적용 전 주차에는 빼지 않는다.
       const newFinalAmount =
         newTaxBase - newIncomeTax - d.advance_deduction + (d.advance_recovery ?? 0)
-        - (d.delivery_count ?? 0) * DELIVERY_FEE_DEDUCTION_PER_COUNT
+        - deliveryDeductionAmount(d.delivery_count ?? 0, d.riders?.name, weekStart)
 
       return {
         ...d,
@@ -247,9 +247,16 @@ export default function SettlementResultPage() {
   const taxBase   = (d: DetailWithRider) => d.tax_base_amount ?? (d.base_amount + d.promotion_amount - (d.hourly_insurance ?? 0) - totalEmp(d) - totalAcc(d) - (d.call_fee_deduction ?? 0))
   const incomeTax = (d: DetailWithRider) => d.income_tax_deduction
 
+  const shownBase = (d: DetailWithRider) => statementBaseAmount(
+    d.delivery_fee ?? 0, d.delivery_count ?? 0, d.additional_pay ?? 0, d.riders?.name, weekStart, d.base_amount,
+  )
+  const shownDelivery = (d: DetailWithRider) => statementDeliveryFee(
+    d.delivery_fee ?? 0, d.delivery_count ?? 0, d.riders?.name, weekStart,
+  )
+
   const summary = {
-    total_base:       enrichedDetails.reduce((s, d) => s + d.base_amount, 0),
-    total_delivery:   enrichedDetails.reduce((s, d) => s + (d.delivery_fee ?? 0), 0),
+    total_base:       enrichedDetails.reduce((s, d) => s + shownBase(d), 0),
+    total_delivery:   enrichedDetails.reduce((s, d) => s + shownDelivery(d), 0),
     total_add:        enrichedDetails.reduce((s, d) => s + (d.additional_pay ?? 0), 0),
     total_hourly:     enrichedDetails.reduce((s, d) => s + (d.hourly_insurance ?? 0), 0),
     total_emp:        enrichedDetails.reduce((s, d) => s + totalEmp(d), 0),
@@ -402,8 +409,8 @@ export default function SettlementResultPage() {
                       <TableRow key={d.id} className="border-slate-700 hover:bg-slate-800/50">
                         <TableCell className="text-white font-medium whitespace-nowrap">{d.riders?.name}</TableCell>
                         <TableCell className="text-slate-300 text-right whitespace-nowrap">{d.delivery_count.toLocaleString()}</TableCell>
-                        <TableCell className="text-blue-400 text-right whitespace-nowrap font-medium">{formatKRW(d.base_amount)}</TableCell>
-                        <TableCell className="text-slate-400 text-right whitespace-nowrap text-xs">{formatKRW(d.delivery_fee ?? 0)}</TableCell>
+                        <TableCell className="text-blue-400 text-right whitespace-nowrap font-medium">{formatKRW(shownBase(d))}</TableCell>
+                        <TableCell className="text-slate-400 text-right whitespace-nowrap text-xs">{formatKRW(shownDelivery(d))}</TableCell>
                         <TableCell className="text-slate-400 text-right whitespace-nowrap text-xs">{formatKRW(d.additional_pay ?? 0)}</TableCell>
                         <TableCell className="text-amber-400 text-right whitespace-nowrap">{(d.hourly_insurance ?? 0) > 0 ? `-${formatKRW(d.hourly_insurance ?? 0)}` : '-'}</TableCell>
                         <TableCell className="text-cyan-400 text-right whitespace-nowrap">{totalEmp(d) > 0 ? `-${formatKRW(totalEmp(d))}` : '-'}</TableCell>
@@ -479,11 +486,11 @@ export default function SettlementResultPage() {
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-slate-700/50">
                     <span className="text-slate-400 text-sm">기본정산금액</span>
-                    <span className="font-medium text-sm text-blue-400">{formatKRW(statementBaseAmount(d.delivery_fee ?? 0, d.delivery_count ?? 0, d.additional_pay ?? 0))}</span>
+                    <span className="font-medium text-sm text-blue-400">{formatKRW(shownBase(d))}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-700/30 pl-4">
                     <span className="text-slate-500 text-xs">ㄴ 배달료</span>
-                    <span className="text-slate-400 text-xs">{formatKRW(statementDeliveryFee(d.delivery_fee ?? 0, d.delivery_count ?? 0))}</span>
+                    <span className="text-slate-400 text-xs">{formatKRW(shownDelivery(d))}</span>
                   </div>
                   {(d.additional_pay ?? 0) > 0 && (
                     <div className="flex justify-between py-1 border-b border-slate-700/30 pl-4">

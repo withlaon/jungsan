@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import { SettlementDetail, Rider, WeeklySettlement } from '@/types'
-import { statementBaseAmount, statementDeliveryFee } from '@/lib/settlement/calculator'
+import { deliveryDeductionAmount, statementBaseAmount, statementDeliveryFee } from '@/lib/settlement/calculator'
 
 type DetailWithRider = SettlementDetail & { riders: Rider }
 
@@ -176,8 +176,8 @@ export function exportSettlementExcel(
       [],
       ['항목', '금액', '비고'],
       ['배달건수', d.delivery_count, '건'],
-      ['기본정산금액', statementBaseAmount(d.delivery_fee ?? 0, d.delivery_count, d.additional_pay ?? 0), '수정 배달료 + 추가지급'],
-      ['배달료', statementDeliveryFee(d.delivery_fee ?? 0, d.delivery_count), '건당 20원 차감'],
+      ['기본정산금액', statementBaseAmount(d.delivery_fee ?? 0, d.delivery_count, d.additional_pay ?? 0, riderName, settlement.week_start, d.base_amount), deliveryDeductionAmount(d.delivery_count, riderName, settlement.week_start) > 0 ? '수정 배달료 + 추가지급' : '총배달료 (배달료+추가지급)'],
+      ['배달료', statementDeliveryFee(d.delivery_fee ?? 0, d.delivery_count, riderName, settlement.week_start), deliveryDeductionAmount(d.delivery_count, riderName, settlement.week_start) > 0 ? '건당 20원 차감' : ''],
       ['추가지급', d.additional_pay ?? 0, ''],
       [],
       ['[공제/조정 항목]', '', ''],
@@ -233,8 +233,8 @@ export function exportSingleRiderExcel(
     [],
     ['항목', '금액', '비고'],
     ['배달건수', d.delivery_count, '건'],
-    ['기본정산금액', statementBaseAmount(d.delivery_fee ?? 0, d.delivery_count, d.additional_pay ?? 0), '수정 배달료 + 추가지급'],
-    ['배달료', statementDeliveryFee(d.delivery_fee ?? 0, d.delivery_count), '건당 20원 차감'],
+    ['기본정산금액', statementBaseAmount(d.delivery_fee ?? 0, d.delivery_count, d.additional_pay ?? 0, riderName, settlement.week_start, d.base_amount), deliveryDeductionAmount(d.delivery_count, riderName, settlement.week_start) > 0 ? '수정 배달료 + 추가지급' : '총배달료 (배달료+추가지급)'],
+    ['배달료', statementDeliveryFee(d.delivery_fee ?? 0, d.delivery_count, riderName, settlement.week_start), deliveryDeductionAmount(d.delivery_count, riderName, settlement.week_start) > 0 ? '건당 20원 차감' : ''],
     ['추가지급', d.additional_pay ?? 0, ''],
     [],
     ['[공제/조정 항목]', '', ''],

@@ -181,11 +181,11 @@ export default function RiderPortalPage() {
                     {/* 기본정산금액 (배달료 + 추가지급 구분) */}
                     <div className="flex justify-between py-1.5 border-b border-slate-700/40">
                       <span className="text-slate-400 text-sm">기본 정산금액</span>
-                      <span className="text-sm font-medium text-blue-400">{formatKRW(statementBaseAmount(selectedDetail.delivery_fee ?? 0, selectedDetail.delivery_count ?? 0, selectedDetail.additional_pay ?? 0))}</span>
+                      <span className="text-sm font-medium text-blue-400">{formatKRW(statementBaseAmount(selectedDetail.delivery_fee ?? 0, selectedDetail.delivery_count ?? 0, selectedDetail.additional_pay ?? 0, rider?.name, currentSettlement.week_start, selectedDetail.base_amount))}</span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-slate-700/20 pl-4">
                       <span className="text-slate-500 text-xs">ㄴ 배달료</span>
-                      <span className="text-slate-400 text-xs">{formatKRW(statementDeliveryFee(selectedDetail.delivery_fee ?? 0, selectedDetail.delivery_count ?? 0))}</span>
+                      <span className="text-slate-400 text-xs">{formatKRW(statementDeliveryFee(selectedDetail.delivery_fee ?? 0, selectedDetail.delivery_count ?? 0, rider?.name, currentSettlement.week_start))}</span>
                     </div>
                     {(selectedDetail.additional_pay ?? 0) > 0 && (
                       <div className="flex justify-between py-1 border-b border-slate-700/20 pl-4">
